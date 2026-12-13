@@ -7,16 +7,15 @@ public class Rules {
         ruleOthersChecked(grid);
     }
 
-    private static void getDetails(int[][][] grid, int color) {
-        new Details(grid, color);
-    }
-
     private static void ruleOthersChecked(int[][][] grid) {
         var colors = Details.getUniqueSet(grid);
+        Details[] details = new Details[colors.length];
 
-        for (int color : colors) {
-            getDetails(grid, color);
+        for (int i = 0; i < colors.length; i++) {
+            details[i] = new Details(grid, colors[i]);
         }
+
+        Details.processCollective(details, grid);
     }
 
     public static boolean isGameOver(int[][][] grid) {
