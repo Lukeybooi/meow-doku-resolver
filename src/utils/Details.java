@@ -3,7 +3,10 @@ package utils;
 import enums.CellState;
 import enums.Coords;
 
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.Map;
+import java.util.function.IntFunction;
 
 import static enums.Coords.COL_CODE;
 import static enums.Coords.ROW_CODE;
@@ -76,7 +79,7 @@ public class Details {
             }
         });
 
-        this.hasMarkedAllCells = this.hasFoundTargetCell && this.emptyCells == 0;
+        this.hasMarkedAllCells = this.emptyCells == 0;
     }
 
     private void executeRules() {
@@ -101,7 +104,7 @@ public class Details {
         if (this.cells == 1) {
             loop((cell, x, y) -> {
                 cell[C_VALUE] = CellState.FOUND.getNumber();
-                registerCrossRowCol(x, y);
+                registerCrossSurroundings(x, y);
             });
 
             return;
@@ -111,11 +114,11 @@ public class Details {
          * Rule 3: If one cell is left in color. Mark last cell as target.
          *
          */
-        if (!this.hasMarkedAllCells && (this.cells == this.crossedCells + 1)) {
+        if (!this.hasMarkedAllCells && (this.cells - this.crossedCells == 1)) {
             loop((cell, x, y) -> {
                 if (cell[C_VALUE] == CellState.EMPTY.getNumber()) {
                     cell[C_VALUE] = CellState.FOUND.getNumber();
-                    registerCrossRowCol(x, y);
+                    registerCrossSurroundings(x, y);
                 }
             });
 
@@ -135,99 +138,164 @@ public class Details {
         }
     }
 
-    private void registerCrossRowCol(int x, int y) {
-        crossCorners(x, y);
+    private void registerCrossSurroundings(int x, int y) {
+        crossCorners(x, y, this.grid);
 
-        for (int row = 0; row < this.grid.length; row++) {
-            if (row != x) {
-                this.grid[y][row][C_VALUE] = CellState.CROSSED.getNumber();
-            }
-        }
-
-        for (int col = 0; col < this.grid.length; col++) {
-            if (col != y) {
-                this.grid[col][x][C_VALUE] = CellState.CROSSED.getNumber();
-            }
-        }
+        registerCrossRowCol(x, y, this.grid, Coords.ROW);
+        registerCrossRowCol(x, y, this.grid, Coords.COL);
     }
+
 
     private void registerBlindSpotCross(Coords type) {
-        HashSet<Integer> horizontal = type.getNumber() == ROW_CODE ? this.rowPositions : this.colPositions;
-        HashSet<Integer> vertical = type.getNumber() == ROW_CODE ? this.colPositions : this.rowPositions;
-        int x = type.getNumber() == COL_CODE ? 0 : 1;
-        int y = type.getNumber() == COL_CODE ? 1 : 0;
+        HashSet<Integer> orientation = type.getNumber() == ROW_CODE ? this.rowPositions : this.colPositions;
 
-        if (horizontal.size() == 1) {
-            int h = horizontal.iterator().next();
+        int o = orientation.iterator().next();
 
-            if (vertical.size() == 2) {
-                int v1 = vertical.iterator().next();
-                int v2 = vertical.iterator().next();
+        for (int i = 0; i < this.grid.length; i++) {
+            int xCord = type.getNumber() == ROW_CODE ? o : i;
+            int yCord = type.getNumber() == ROW_CODE ? i : o;
 
-                int[][] sides = {{h - 1, v1}, {h + 1, v1}, {h - 1, v2}, {h + 1, v2}};
-
-                for (int[] side : sides) {
-                    if (isCornerValid(side)) {
-                        if (this.grid[side[x]][side[y]][C_VALUE] == CellState.EMPTY.getNumber()) {
-                            this.grid[side[x]][side[y]][C_VALUE] = CellState.CROSSED.getNumber();
-                        }
-                    }
-                }
-            }
-
-            if (vertical.size() == 3) {
-                int v1 = vertical.iterator().next();
-                int v2 = vertical.iterator().next();
-                int v3 = vertical.iterator().next();
-
-
-                int[][] sides = {{h - 1, v1}, {h + 1, v1}, {h - 1, v2}, {h + 1, v2}, {h - 1, v3}, {h + 1, v3}};
-
-                for (int[] side : sides) {
-                    if (isCornerValid(side)) {
-                        if (this.grid[side[x]][side[y]][C_VALUE] == CellState.EMPTY.getNumber()) {
-                            this.grid[side[x]][side[y]][C_VALUE] = CellState.CROSSED.getNumber();
-                        }
-                    }
-                }
-            }
-
-            for (int i = 0; i < this.grid.length; i++) {
-                int xCord = type.getNumber() == ROW_CODE ? i : h;
-                int yCord = type.getNumber() == ROW_CODE ? h : i;
-
-                if ((this.grid[xCord][yCord][C_COLOR] != this.color) && (this.grid[xCord][yCord][C_VALUE] == CellState.EMPTY.getNumber())) {
-                    this.grid[xCord][yCord][C_VALUE] = CellState.CROSSED.getNumber();
-                }
+            if ((this.grid[yCord][xCord][C_COLOR] != this.color) && (this.grid[yCord][xCord][C_VALUE] == CellState.EMPTY.getNumber())) {
+                this.grid[yCord][xCord][C_VALUE] = CellState.CROSSED.getNumber();
             }
         }
     }
 
-    private void crossCorners(int x, int y) {
-        int[][] corners = {{x - 1, y - 1}, {x + 1, y - 1}, {x - 1, y + 1}, {x + 1, y + 1}};
-
-        for (int[] corner : corners) {
-            if (isCornerValid(corner)) {
-                if (this.grid[corner[1]][corner[0]][C_VALUE] == CellState.EMPTY.getNumber()) {
-                    this.grid[corner[1]][corner[0]][C_VALUE] = CellState.CROSSED.getNumber();
-                }
-            }
-        }
+    public int getColor() {
+        return this.color;
     }
 
-    private boolean isCornerValid(int[] positions) {
-        return ((positions[0] >= 0 && positions[0] < this.grid.length) && (positions[1] >= 0 && positions[1] < this.grid.length));
+    public int[] getColPositions() {
+        return this.colPositions.stream().mapToInt(Integer::intValue).toArray();
     }
 
-    public static HashSet<Integer> getUniqueSet(int[][][] grid) {
+    public int[] getRowPositions() {
+        return this.rowPositions.stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    public boolean getHasFoundTargetCell() {
+        return this.hasFoundTargetCell;
+    }
+
+    public boolean getHasMarkedAllCells() {
+        return this.hasMarkedAllCells;
+    }
+
+    public static int[] getUniqueSet(int[][][] table) {
         HashSet<Integer> set = new HashSet<>();
 
-        for (int[][] ints : grid) {
+        for (int[][] ints : table) {
             for (int[] anInt : ints) {
                 set.add(anInt[C_COLOR]);
             }
         }
 
-        return set;
+        return set.stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    private static int[] getUniqueSetEmpty(int[][][] table, int filter) {
+        HashSet<Integer> set = new HashSet<>();
+
+        for (int[][] ints : table) {
+            for (int[] anInt : ints) {
+                if ((anInt[C_COLOR] != filter) && (anInt[C_VALUE] == CellState.EMPTY.getNumber())) {
+                    set.add(anInt[C_COLOR]);
+                }
+            }
+        }
+
+        return set.stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    private static boolean isCornerValid(int[] positions, int[][][] table) {
+        return ((positions[0] >= 0 && positions[0] < table.length) && (positions[1] >= 0 && positions[1] < table.length));
+    }
+
+    private static int[][][] clone(int[][][] table) {
+        return Arrays.stream(table).map(matrix -> Arrays.stream(matrix).map(int[]::clone).toArray(int[][]::new)).toArray(int[][][]::new);
+    }
+
+    private static void crossCorners(int x, int y, int[][][] table) {
+        int[][] corners = {{x - 1, y - 1}, {x + 1, y - 1}, {x - 1, y + 1}, {x + 1, y + 1}};
+
+        for (int[] corner : corners) {
+            if (isCornerValid(corner, table)) {
+                if (table[corner[1]][corner[0]][C_VALUE] == CellState.EMPTY.getNumber()) {
+                    table[corner[1]][corner[0]][C_VALUE] = CellState.CROSSED.getNumber();
+                }
+            }
+        }
+    }
+
+    private static void registerCrossRowCol(int r, int c, int[][][] table, Coords type) {
+        for (int i = 0; i < table.length; i++) {
+            if (i != (type == Coords.ROW ? r : c)) {
+                int x = type == Coords.ROW ? i : r;
+                int y = type == Coords.ROW ? c : i;
+
+                if (table[y][x][C_VALUE] == CellState.EMPTY.getNumber()) {
+                    table[y][x][C_VALUE] = CellState.CROSSED.getNumber();
+                }
+            }
+        }
+    }
+
+    private static void crossCommonCellsBy2(Details[] details, int[][][] table, Coords type) {
+        Map<Coords, IntFunction<int[]>> fn = Map.of(Coords.ROW, (index) -> details[index].getRowPositions(), Coords.COL, (index) -> details[index].getColPositions());
+
+        for (int i = 0; i < details.length; i++) {
+            for (int j = 0; j < details.length; j++) {
+                if ((i != j) && (Arrays.equals(fn.get(type).apply(i), fn.get(type).apply(j))) && (fn.get(type).apply(i).length == 2)) {
+                    for (int k = fn.get(type).apply(i)[0]; (k <= fn.get(type).apply(i)[fn.get(type).apply(i).length - 1]); k++) {
+                        final int index = k;
+
+                        if (Arrays.stream(fn.get(type).apply(i)).anyMatch(n -> n == index)) {
+                            for (int l = 0; l < table.length; l++) {
+                                int x = type.getNumber() == ROW_CODE ? k : l;
+                                int y = type.getNumber() == ROW_CODE ? l : k;
+
+                                if ((table[y][x][C_COLOR] != details[i].getColor()) && (table[y][x][C_COLOR] != details[j].getColor())) {
+                                    if (table[y][x][C_VALUE] == CellState.EMPTY.getNumber()) {
+                                        table[y][x][C_VALUE] = CellState.CROSSED.getNumber();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void crossOutDeadCells(Details[] details, int[][][] table) {
+        for (Details d : details) {
+            if (!d.getHasFoundTargetCell() && !d.getHasMarkedAllCells()) {
+                var emptyFields = getUniqueSetEmpty(table, d.getColor()).length;
+
+                for (int y = d.getColPositions()[0]; y <= d.getColPositions()[d.getColPositions().length - 1]; y++) {
+                    for (int x = d.getRowPositions()[0]; x <= d.getRowPositions()[d.getRowPositions().length - 1]; x++) {
+                        if ((d.getColor() == table[y][x][C_COLOR]) && (table[y][x][C_VALUE] == CellState.EMPTY.getNumber())) {
+                            var cloned = clone(table);
+                            crossCorners(x, y, cloned);
+
+                            registerCrossRowCol(x, y, cloned, Coords.ROW);
+                            registerCrossRowCol(x, y, cloned, Coords.COL);
+
+                            if (emptyFields != getUniqueSetEmpty(cloned, d.getColor()).length) {
+                                table[y][x][C_VALUE] = CellState.CROSSED.getNumber();
+                            }
+                        }
+                    }
+                }
+
+
+            }
+        }
+    }
+
+    public static void processCollective(Details[] details, int[][][] table) {
+        crossCommonCellsBy2(details, table, Coords.ROW);
+        crossCommonCellsBy2(details, table, Coords.COL);
+        crossOutDeadCells(details, table);
     }
 }
