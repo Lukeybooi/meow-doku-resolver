@@ -3,9 +3,7 @@ package utils;
 import enums.CellState;
 import enums.Coords;
 
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Map;
+import java.util.*;
 import java.util.function.IntFunction;
 
 import static enums.Coords.COL_CODE;
@@ -64,7 +62,7 @@ public class Details {
         loop((cell, x, y) -> {
             this.cells++;
 
-            if (cell[C_VALUE] == CellState.EMPTY.getNumber()) {
+            if (cell[C_VALUE] == CellState.EMPTY.getNumber() && !this.hasFoundTargetCell) {
                 this.emptyCells++;
                 rowPositions.add(x);
                 colPositions.add(y);
@@ -76,6 +74,9 @@ public class Details {
 
             if (cell[C_VALUE] == CellState.FOUND.getNumber()) {
                 this.hasFoundTargetCell = true;
+
+                rowPositions.clear();
+                colPositions.clear();
             }
         });
 
@@ -88,13 +89,16 @@ public class Details {
          *
          */
         if (this.hasFoundTargetCell && !this.hasMarkedAllCells) {
-            loop(cell -> {
+            loop((cell, x, y) -> {
                 if (cell[C_VALUE] == CellState.EMPTY.getNumber()) {
                     cell[C_VALUE] = CellState.CROSSED.getNumber();
+                    return;
+                }
+
+                if (cell[C_VALUE] == CellState.FOUND.getNumber()) {
+                    registerCrossSurroundings(x, y);
                 }
             });
-
-            return;
         }
 
         /*
@@ -106,8 +110,6 @@ public class Details {
                 cell[C_VALUE] = CellState.FOUND.getNumber();
                 registerCrossSurroundings(x, y);
             });
-
-            return;
         }
 
         /*
@@ -240,24 +242,31 @@ public class Details {
         }
     }
 
-    private static void crossCommonCellsBy2(Details[] details, int[][][] table, Coords type) {
+    private static void crossCommonCellsByN(Details[] details, int[][][] table, int targetSize, Coords type) {
         Map<Coords, IntFunction<int[]>> fn = Map.of(Coords.ROW, (index) -> details[index].getRowPositions(), Coords.COL, (index) -> details[index].getColPositions());
 
-        for (int i = 0; i < details.length; i++) {
-            for (int j = 0; j < details.length; j++) {
-                if ((i != j) && (Arrays.equals(fn.get(type).apply(i), fn.get(type).apply(j))) && (fn.get(type).apply(i).length == 2)) {
-                    for (int k = fn.get(type).apply(i)[0]; (k <= fn.get(type).apply(i)[fn.get(type).apply(i).length - 1]); k++) {
-                        final int index = k;
+        for (int p = 0; p < table.length - targetSize; p++) {
+            HashSet<Integer> targetList = new HashSet<>();
 
-                        if (Arrays.stream(fn.get(type).apply(i)).anyMatch(n -> n == index)) {
-                            for (int l = 0; l < table.length; l++) {
-                                int x = type.getNumber() == ROW_CODE ? k : l;
-                                int y = type.getNumber() == ROW_CODE ? l : k;
+            for (int q = 0; q < details.length; q++) {
+                int[] posG = fn.get(type).apply(q);
 
-                                if ((table[y][x][C_COLOR] != details[i].getColor()) && (table[y][x][C_COLOR] != details[j].getColor())) {
-                                    if (table[y][x][C_VALUE] == CellState.EMPTY.getNumber()) {
-                                        table[y][x][C_VALUE] = CellState.CROSSED.getNumber();
-                                    }
+                if (posG[0] >= p && posG[posG.length - 1] < targetSize + p) {
+                    System.out.printf("LOG:::[(posG[0]: %d, posG[end]: %d)] [(targetSize: %d, type: %s, index: %d)]: \n", posG[0], posG[posG.length - 1], targetSize, type, p);
+                    targetList.add(details[q].getColor());
+                    System.out.printf("(color: %s, targetList: %s, item: %s) \n", details[q].getColor(), targetList, Arrays.toString(posG));
+                }
+
+                if ((q == details.length - 1) && (targetList.size() == targetSize)) {
+                    for (int k = p; k < p + targetSize; k++) {
+
+                        for (int l = 0; l < table.length; l++) {
+                            int x = type.getNumber() == ROW_CODE ? k : l;
+                            int y = type.getNumber() == ROW_CODE ? l : k;
+
+                            if (targetList.stream().noneMatch(n -> n == table[y][x][C_COLOR])) {
+                                if (table[y][x][C_VALUE] == CellState.EMPTY.getNumber()) {
+                                    table[y][x][C_VALUE] = CellState.CROSSED.getNumber();
                                 }
                             }
                         }
@@ -294,8 +303,11 @@ public class Details {
     }
 
     public static void processCollective(Details[] details, int[][][] table) {
-        crossCommonCellsBy2(details, table, Coords.ROW);
-        crossCommonCellsBy2(details, table, Coords.COL);
+        for (int i = 2; i < details.length; i++) {
+            crossCommonCellsByN(details, table, i, Coords.ROW);
+            crossCommonCellsByN(details, table, i, Coords.COL);
+        }
+
         crossOutDeadCells(details, table);
     }
 }

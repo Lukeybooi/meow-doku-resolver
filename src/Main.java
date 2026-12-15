@@ -9,33 +9,33 @@ import java.awt.datatransfer.StringSelection;
 // click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
 
 void main() {
-    Scanner input = new Scanner(System.in);
 
-    System.out.print("Dimensions: ");
-    int xy = input.nextInt();
 
-    int[][][] grid = new int[xy][xy][2];
-
-    for (int i = 0; i < grid.length; i++) {
-        for (int j = 0; j < grid[i].length; j++) {
-            for (int k = 0; k < grid[i][j].length; k++) {
-                System.out.printf("Enter Cell %s [%d, %d]: ", k % 2 == 0 ? "Colour" : "Value", i, j);
-                grid[i][j][k] = input.nextInt();
-            }
-        }
-    }
+    int[][][] grid = {
+            {{44, 0}, {44, 0}, {44, 0}, {44, 0}, {44, 0}, {44, 0}, {44, 0}, {18, 0}, {18, 0}, {65, 0}, {65, 0}},
+            {{31, 0}, {44, 0}, {44, 0}, {72, 0}, {44, 0}, {72, 0}, {72, 0}, {77, 0}, {18, 0}, {18, 0}, {65, 0}},
+            {{31, 0}, {31, 0}, {31, 0}, {72, 0}, {44, 0}, {72, 0}, {72, 0}, {77, 0}, {18, 0}, {18, 0}, {65, 0}},
+            {{31, 0}, {83, 0}, {31, 0}, {72, 0}, {44, 0}, {44, 0}, {72, 0}, {77, 0}, {29, 0}, {29, 0}, {29, 0}},
+            {{31, 0}, {83, 0}, {83, 0}, {72, 0}, {72, 0}, {72, 0}, {72, 0}, {77, 0}, {77, 0}, {77, 0}, {29, 0}},
+            {{31, 0}, {31, 0}, {83, 0}, {72, 0}, {50, 0}, {72, 0}, {50, 0}, {77, 0}, {22, 0}, {22, 0}, {22, 0}},
+            {{31, 0}, {31, 0}, {83, 0}, {72, 0}, {50, 0}, {50, 0}, {50, 0}, {22, 0}, {22, 0}, {22, 0}, {22, 0}},
+            {{31, 0}, {31, 0}, {83, 0}, {72, 0}, {50, 0}, {22, 0}, {22, 0}, {22, 0}, {22, 0}, {22, 0}, {22, 0}},
+            {{83, 0}, {83, 0}, {83, 0}, {72, 0}, {50, 0}, {50, 0}, {50, 0}, {50, 0}, {22, 0}, {22, 0}, {22, 0}},
+            {{83, 0}, {83, 0}, {83, 0}, {72, 0}, {72, 0}, {72, 0}, {72, 0}, {50, 0}, {22, 0}, {22, 0}, {50, 0}},
+            {{83, 0}, {36, 0}, {36, 0}, {50, 0}, {50, 0}, {50, 0}, {50, 0}, {50, 0}, {50, 0}, {50, 0}, {50, 0}},
+    };
 
     boolean isGameOver;
-    int i = 0;
-    int MAX = 50;
+    int iterations = 0;
+    int CNT = 50;
 
     do {
         Rules.executeRules(grid);
         isGameOver = Rules.isGameOver(grid);
-        i++;
+        iterations++;
 
         // Copy to clipboard once on the 50th iteration
-        if (i == MAX) {
+        if (iterations == CNT) {
             paste(grid);
             break;
         }
