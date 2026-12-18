@@ -212,6 +212,20 @@ public class Details {
         return set.stream().mapToInt(Integer::intValue).toArray();
     }
 
+    private static int[] getUniqueSetEmpty(int[][][] table) {
+        HashSet<Integer> set = new HashSet<>();
+
+        for (int[][] ints : table) {
+            for (int[] anInt : ints) {
+                if (anInt[C_VALUE] == CellState.EMPTY.getNumber()) {
+                    set.add(anInt[C_COLOR]);
+                }
+            }
+        }
+
+        return set.stream().mapToInt(Integer::intValue).toArray();
+    }
+
     private static int[] getUniqueSetEmpty(int[][][] table, int filter) {
         HashSet<Integer> set = new HashSet<>();
 
@@ -315,28 +329,38 @@ public class Details {
         }
     }
 
-    private static void crossOutNegativeCells(Details[] details, int[][][] table) {
+    private static boolean crossOutNegativeCells(Details[] details, int[][][] table, int duration, int emptyGroup) {
         for (Details d : details) {
-            if (!d.getHasFoundTargetCell() && d.getRowPositions().length > 0 && d.getColPositions().length > 0) {
+            if (!d.getHasFoundTargetCell() && !d.getHasMarkedAllCells()) {
                 for (int y = d.getColPositions()[0]; y <= d.getColPositions()[d.getColPositions().length - 1]; y++) {
                     for (int x = d.getRowPositions()[0]; x <= d.getRowPositions()[d.getRowPositions().length - 1]; x++) {
                         if ((d.getColor() == table[y][x][C_COLOR]) && (table[y][x][C_VALUE] == CellState.EMPTY.getNumber())) {
-                            var cloned = clone(table);
+                            int[][][] cloned = duration == details.length ? clone(table) : table;
 
-                            cloned[y][x][C_VALUE] = CellState.FOUND.getNumber();
+                            if (duration == details.length) {
+                                cloned[y][x][C_VALUE] = CellState.FOUND.getNumber();
 
-                            crossCorners(x, y, cloned);
-                            registerCrossRowCol(x, y, cloned, Coords.ROW);
-                            registerCrossRowCol(x, y, cloned, Coords.COL);
+                                crossCorners(x, y, cloned);
+                                registerCrossRowCol(x, y, cloned, Coords.ROW);
+                                registerCrossRowCol(x, y, cloned, Coords.COL);
+                            }
 
                             for (Details m : getDetailedList(cloned)) {
+                                int[] emptyFields = getUniqueSetEmpty(table);
                                 boolean condition = !m.hasFoundTargetCell && (m.getColor() != d.getColor());
+
+                                if (emptyFields.length == emptyGroup) {
+                                    return false;
+                                }
 
                                 if (condition) {
                                     if (m.getRowPositions().length == 0 || m.getColPositions().length == 0) {
                                         table[y][x][C_VALUE] = CellState.CROSSED.getNumber();
+                                        return true;
                                     } else {
-
+                                        if (crossOutNegativeCells(details, cloned, duration - 1, emptyFields.length)) {
+                                            table[y][x][C_VALUE] = CellState.CROSSED.getNumber();
+                                        }
                                     }
                                 }
                             }
@@ -345,6 +369,8 @@ public class Details {
                 }
             }
         }
+
+        return false;
     }
 
     public static void processCollective(Details[] details, int[][][] table) {
@@ -354,6 +380,6 @@ public class Details {
         }
 
         crossOutDeadCells(details, table);
-        crossOutNegativeCells(details, table);
+        crossOutNegativeCells(details, table, details.length, 0);
     }
 }
