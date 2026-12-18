@@ -6,7 +6,6 @@ import enums.Coords;
 import java.util.*;
 import java.util.function.IntFunction;
 
-import static enums.Coords.COL_CODE;
 import static enums.Coords.ROW_CODE;
 
 @FunctionalInterface
@@ -89,16 +88,7 @@ public class Details {
          *
          */
         if (this.hasFoundTargetCell && !this.hasMarkedAllCells) {
-            loop((cell, x, y) -> {
-                if (cell[C_VALUE] == CellState.EMPTY.getNumber()) {
-                    cell[C_VALUE] = CellState.CROSSED.getNumber();
-                    return;
-                }
-
-                if (cell[C_VALUE] == CellState.FOUND.getNumber()) {
-                    registerCrossSurroundings(x, y);
-                }
-            });
+            markedAllCells();
         }
 
         /*
@@ -163,6 +153,22 @@ public class Details {
         }
     }
 
+    public void markedAllCells() {
+        loop((cell, x, y) -> {
+            if (cell[C_VALUE] == CellState.EMPTY.getNumber()) {
+                cell[C_VALUE] = CellState.CROSSED.getNumber();
+                return;
+            }
+
+            if (cell[C_VALUE] == CellState.FOUND.getNumber()) {
+                registerCrossSurroundings(x, y);
+            }
+        });
+
+        this.emptyCells = 0;
+        this.hasMarkedAllCells = true;
+    }
+
     public int getColor() {
         return this.color;
     }
@@ -181,6 +187,17 @@ public class Details {
 
     public boolean getHasMarkedAllCells() {
         return this.hasMarkedAllCells;
+    }
+
+    public static Details[] getDetailedList(int[][][] table) {
+        int[] colors = Details.getUniqueSet(table);
+        Details[] details = new Details[colors.length];
+
+        for (int i = 0; i < colors.length; i++) {
+            details[i] = new Details(table, colors[i]);
+        }
+
+        return details;
     }
 
     public static int[] getUniqueSet(int[][][] table) {
@@ -245,29 +262,27 @@ public class Details {
     private static void crossCommonCellsByN(Details[] details, int[][][] table, int targetSize, Coords type) {
         Map<Coords, IntFunction<int[]>> fn = Map.of(Coords.ROW, (index) -> details[index].getRowPositions(), Coords.COL, (index) -> details[index].getColPositions());
 
-        for (int p = 0; p < table.length - targetSize; p++) {
+        for (int p = 0; p <= table.length - targetSize; p++) {
             HashSet<Integer> targetList = new HashSet<>();
 
             for (int q = 0; q < details.length; q++) {
                 int[] posG = fn.get(type).apply(q);
 
-                if (posG[0] >= p && posG[posG.length - 1] < targetSize + p) {
-                    System.out.printf("LOG:::[(posG[0]: %d, posG[end]: %d)] [(targetSize: %d, type: %s, index: %d)]: \n", posG[0], posG[posG.length - 1], targetSize, type, p);
+                if ((posG.length > 0) && (posG[0] >= p) && (posG[posG.length - 1] < targetSize + p)) {
                     targetList.add(details[q].getColor());
-                    System.out.printf("(color: %s, targetList: %s, item: %s) \n", details[q].getColor(), targetList, Arrays.toString(posG));
                 }
+            }
 
-                if ((q == details.length - 1) && (targetList.size() == targetSize)) {
-                    for (int k = p; k < p + targetSize; k++) {
+            if ((targetList.size() == targetSize)) {
+                for (int k = p; k < p + targetSize; k++) {
 
-                        for (int l = 0; l < table.length; l++) {
-                            int x = type.getNumber() == ROW_CODE ? k : l;
-                            int y = type.getNumber() == ROW_CODE ? l : k;
+                    for (int l = 0; l < table.length; l++) {
+                        int x = type.getNumber() == ROW_CODE ? k : l;
+                        int y = type.getNumber() == ROW_CODE ? l : k;
 
-                            if (targetList.stream().noneMatch(n -> n == table[y][x][C_COLOR])) {
-                                if (table[y][x][C_VALUE] == CellState.EMPTY.getNumber()) {
-                                    table[y][x][C_VALUE] = CellState.CROSSED.getNumber();
-                                }
+                        if (targetList.stream().noneMatch(n -> n == table[y][x][C_COLOR])) {
+                            if (table[y][x][C_VALUE] == CellState.EMPTY.getNumber()) {
+                                table[y][x][C_VALUE] = CellState.CROSSED.getNumber();
                             }
                         }
                     }
@@ -296,18 +311,49 @@ public class Details {
                         }
                     }
                 }
+            }
+        }
+    }
 
+    private static void crossOutNegativeCells(Details[] details, int[][][] table) {
+        for (Details d : details) {
+            if (!d.getHasFoundTargetCell() && d.getRowPositions().length > 0 && d.getColPositions().length > 0) {
+                for (int y = d.getColPositions()[0]; y <= d.getColPositions()[d.getColPositions().length - 1]; y++) {
+                    for (int x = d.getRowPositions()[0]; x <= d.getRowPositions()[d.getRowPositions().length - 1]; x++) {
+                        if ((d.getColor() == table[y][x][C_COLOR]) && (table[y][x][C_VALUE] == CellState.EMPTY.getNumber())) {
+                            var cloned = clone(table);
 
+                            cloned[y][x][C_VALUE] = CellState.FOUND.getNumber();
+
+                            crossCorners(x, y, cloned);
+                            registerCrossRowCol(x, y, cloned, Coords.ROW);
+                            registerCrossRowCol(x, y, cloned, Coords.COL);
+
+                            for (Details m : getDetailedList(cloned)) {
+                                boolean condition = !m.hasFoundTargetCell && (m.getColor() != d.getColor());
+
+                                if (condition) {
+                                    if (m.getRowPositions().length == 0 || m.getColPositions().length == 0) {
+                                        table[y][x][C_VALUE] = CellState.CROSSED.getNumber();
+                                    } else {
+
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 
     public static void processCollective(Details[] details, int[][][] table) {
-        for (int i = 2; i < details.length; i++) {
+        for (int i = 2; i < table.length; i++) {
             crossCommonCellsByN(details, table, i, Coords.ROW);
             crossCommonCellsByN(details, table, i, Coords.COL);
         }
 
         crossOutDeadCells(details, table);
+        crossOutNegativeCells(details, table);
     }
 }
